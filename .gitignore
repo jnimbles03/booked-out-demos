@@ -1,0 +1,4 @@
+# Demo Studio prospect list: shop contacts and sales notes. Everything in this
+# repo is published, so the list must stay out of it (load it in studio.html).
+studio.json
+prospects*.json

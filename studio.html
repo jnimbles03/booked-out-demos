@@ -73,6 +73,8 @@ textarea:focus,input:focus{outline:none;border-color:var(--blue)}
   font-size:15px;font-weight:800;cursor:pointer;background:linear-gradient(90deg,var(--hot),#ff8a5d);color:#fff}
 .btn:disabled{opacity:.45}
 .btn.ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+label.btn{text-align:center}
+.loader{margin-top:10px}
 .btn:active{transform:scale(.98)}
 .back{background:none;border:0;color:var(--dim);font-size:14px;padding:6px 2px;cursor:pointer}
 .angle{font-size:13px;color:var(--dim);line-height:1.5;margin-top:8px}
@@ -96,6 +98,12 @@ footer{padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px
 </header>
 <main>
   <section class="view on" id="v-shelf">
+    <div class="loader">
+      <div class="angle" id="loadmsg">The prospect list isn't published with this page. Load the file you were given — it stays on this device.</div>
+      <label class="btn ghost" for="listfile">Load prospect list</label>
+      <input type="file" id="listfile" accept="application/json,.json" hidden/>
+      <button class="btn ghost" id="forget" hidden>Forget list on this device</button>
+    </div>
     <div class="rail-label">Glen Ellyn · Hinsdale · Naperville · Downers Grove</div>
     <div class="rail" id="rail-ready"></div>
     <div class="rail-label">Not ready yet — we still need their own words</div>
@@ -106,15 +114,43 @@ footer{padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px
 <footer>Tap a shop. See what we know about them. <b>Make their demo</b> while you're standing at the door.</footer>
 <script>
 const API="https://booqt.com";
-let DATA=null, cur=null;
+// The prospect list holds shop contacts and sales notes, so it is never served
+// from this public site; staff load it from their own device instead.
+const STORE="bo-studio-prospects";
+let DATA=[], cur=null;
 const $=s=>document.querySelector(s);
 const emoji=v=>({hair:"💇‍♀️",lash:"👁",brow:"✨",massage:"💆‍♀️",spa:"🧖‍♀️",barber:"💈",wax:"🌙",esthetic:"🌸"}[v]||"📍");
 
-async function boot(){
-  const r=await fetch("studio.json?t="+Date.now());
-  DATA=(await r.json()).prospects;
-  $("#count").textContent=DATA.filter(p=>p.demo).length+" demos ready";
+function boot(){
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(STORE)||"null");}catch(e){}
+  setData(saved);
+  $("#listfile").onchange=e=>loadFile(e.target.files[0]);
+  $("#forget").onclick=()=>{try{localStorage.removeItem(STORE);}catch(e){}setData(null);};
+}
+function prospectsOf(doc){
+  return Array.isArray(doc)?doc:doc&&Array.isArray(doc.prospects)?doc.prospects:null;
+}
+function setData(doc){
+  const list=prospectsOf(doc);
+  DATA=(list||[]).filter(p=>p&&typeof p==="object").map(p=>({...p,pins:Array.isArray(p.pins)?p.pins:[]}));
+  $("#count").textContent=list?DATA.filter(p=>p.demo).length+" demos ready":"no list loaded";
+  $("#forget").hidden=!list;
+  show("v-shelf");
   render();
+}
+async function loadFile(file){
+  if(!file)return;
+  try{
+    const doc=JSON.parse(await file.text());
+    if(!prospectsOf(doc))throw new Error("no prospects in that file");
+    try{localStorage.setItem(STORE,JSON.stringify(doc));}catch(e){}
+    setData(doc);
+    $("#loadmsg").textContent="Prospect list loaded on this device only.";
+  }catch(e){
+    $("#loadmsg").textContent="Couldn't read that file ("+e.message+").";
+  }
+  $("#listfile").value="";
 }
 function render(){
   const ready=DATA.filter(p=>p.demo), todo=DATA.filter(p=>!p.demo);
@@ -130,7 +166,7 @@ function cardHTML(p,i){
     :"<span class='badge new'>NEW</span>";
   const pct=Math.round(p.pins.length/5*100);
   return `<div class="card" data-i="${idx}"><div class="thumb">${emoji(p.vertical)}</div>${badge}
-    <h3>${p.business}</h3><div class="city">${p.city}${p.handle?" · @"+p.handle:""}</div>
+    <h3>${esc(p.business)}</h3><div class="city">${esc(p.city)}${p.handle?" · @"+esc(p.handle):""}</div>
     <div class="progress"><i style="width:${p.demo?100:pct}%"></i></div></div>`;
 }
 function addCardHTML(){return `<div class="card add" id="addbtn"><div class="plus">+</div></div>`;}
@@ -150,11 +186,11 @@ function openShop(i){
   poll();
 }
 function shopHTML(p){
-  const pins=p.pins.map(q=>`<div class="pin">${q.label?`<span class="lbl">${q.label}</span><br>`:""}<span class="q">${esc(q.quote)}</span><div class="src">${esc(q.src||"")}</div></div>`).join("");
+  const pins=p.pins.map(q=>`<div class="pin">${q.label?`<span class="lbl">${esc(q.label)}</span><br>`:""}<span class="q">${esc(q.quote)}</span><div class="src">${esc(q.src||"")}</div></div>`).join("");
   return `<button class="back" id="back">← all shops</button>
   <div class="tl">
     <div class="step ${p.pins.length>=5?'ok':''}"><div class="head"><span class="num">1</span>
-      <h4>${esc(p.business)} · ${p.city}</h4><span class="st">${p.handle?"@"+p.handle:"no IG yet"}</span></div>
+      <h4>${esc(p.business)} · ${esc(p.city)}</h4><span class="st">${p.handle?"@"+esc(p.handle):"no IG yet"}</span></div>
       ${p.angle?`<div class="angle">${esc(p.angle)}</div>`:""}
       ${p.why?`<div class="angle">${esc(p.why)}</div>`:""}
       ${p.contact?`<div class="angle">📞 ${esc(p.contact)}</div>`:""}</div>
