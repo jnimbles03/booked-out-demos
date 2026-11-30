@@ -1,0 +1,11 @@
+{
+  "name": "booked-out-demos-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/sms-consent-onboarding.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}
